@@ -52,14 +52,16 @@ tar -xf /tmp/gcc49.tar.gz -C /tmp/aarch64-gcc
 
 export PATH="/tmp/clang6/bin:/tmp/aarch64-gcc/bin:$PATH"
 export LD_LIBRARY_PATH="/tmp/clang6/lib:${LD_LIBRARY_PATH:-}"
-TLIB=$(find /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu -name 'libtinfo.so.6' 2>/dev/null | head -n 1)
-if [ -n "$TLIB" ]; then ln -sf "$TLIB" /tmp/clang6/lib/libtinfo.so.5; fi
-NLIB=$(find /lib/x86_64-linux-gnu /usr/lib/x86_64-linux-gnu -name 'libncurses.so.6' 2>/dev/null | head -n 1)
-if [ -n "$NLIB" ]; then ln -sf "$NLIB" /tmp/clang6/lib/libncurses.so.5; fi
+TLIB=$(ls /lib/x86_64-linux-gnu/libtinfo.so.6* /usr/lib/x86_64-linux-gnu/libtinfo.so.6* 2>/dev/null | head -n 1)
+if [ -n "$TLIB" ]; then sudo ln -sf "$TLIB" /usr/lib/x86_64-linux-gnu/libtinfo.so.5; fi
+NLIB=$(ls /lib/x86_64-linux-gnu/libncurses.so.6* /usr/lib/x86_64-linux-gnu/libncurses.so.6* 2>/dev/null | head -n 1)
+if [ -n "$NLIB" ]; then sudo ln -sf "$NLIB" /usr/lib/x86_64-linux-gnu/libncurses.so.5; fi
+sudo ldconfig || true
 export CROSS_COMPILE=/tmp/aarch64-gcc/bin/aarch64-linux-android-
 export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 ls -la /tmp/clang6/bin/clang* /tmp/aarch64-gcc/bin/aarch64-linux-android-ld || true
-clang --version || true
+clang --version > "$OUTDIR/clang-check.txt" 2>&1 || true
+cat "$OUTDIR/clang-check.txt"
 
 echo "[4/5] Preparing exact stock .config..."
 cp "$WS_ROOT/stock_base.config" .config
