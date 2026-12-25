@@ -66,7 +66,7 @@ cp "$WS_ROOT/stock_base.config" .config
 sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION=""/' .config
 sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' .config
 
-MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ CROSS_COMPILE=$CROSS_COMPILE CLANG_TRIPLE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-24323734-slsi)
+MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ CROSS_COMPILE=$CROSS_COMPILE CLANG_TRIPLE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-24323734-slsi KCFLAGS="-Wno-error -Wno-error=unused-but-set-variable -Wno-error=unused-variable -Wno-error=unused-function -Wno-error=address-of-packed-member -Wno-error=implicit-fallthrough")
 
 make "${MAKE_COMMON[@]}" olddefconfig > /tmp/config.log 2>&1 || {
   echo "CONFIG_FAIL" > "$OUTDIR/STATUS.txt"
