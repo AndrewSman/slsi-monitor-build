@@ -2,6 +2,7 @@
 set -u
 set -o pipefail
 
+VARIANT="${1:-patched}"
 WS_ROOT="$(pwd)"
 KDIR="$WS_ROOT/kernel"
 OUTDIR="$WS_ROOT/out"
@@ -23,16 +24,22 @@ if [ "$HEAD_SHA" != "8dcd817dccce06df2fc10abe1ce7b0729e2a13db" ]; then
   exit 0
 fi
 
-echo "[2/6] Applying SLSI monitor patch..."
-curl -fSL -A "Mozilla/5.0" --retry 3 "https://files.catbox.moe/rf0zx5.gz" -o /tmp/slsi-monitor.patch.gz || { echo "PATCH_DOWNLOAD_FAIL" > "$OUTDIR/STATUS.txt"; exit 0; }
-echo "bd95b5e03344f7766598907ad8a9488388184d8fc6117da821be43b0a85a9868  /tmp/slsi-monitor.patch.gz" | sha256sum -c - || { echo "PATCH_SHA_FAIL" > "$OUTDIR/STATUS.txt"; exit 0; }
-gunzip -c /tmp/slsi-monitor.patch.gz > /tmp/slsi-monitor.patch
-if ! git apply --check /tmp/slsi-monitor.patch > /tmp/apply.log 2>&1; then
-  echo "PATCH_CHECK_FAIL" > "$OUTDIR/STATUS.txt"
-  cp /tmp/apply.log "$OUTDIR/apply.log"
-  exit 0
+if [ "$VARIANT" = "patched" ]; then
+  echo "[2/6] Applying SLSI monitor patch..."
+  curl -fSL -A "Mozilla/5.0" --retry 3 "https://files.catbox.moe/rf0zx5.gz" -o /tmp/slsi-monitor.patch.gz || { echo "PATCH_DOWNLOAD_FAIL" > "$OUTDIR/STATUS.txt"; exit 0; }
+  echo "bd95b5e03344f7766598907ad8a9488388184d8fc6117da821be43b0a85a9868  /tmp/slsi-monitor.patch.gz" | sha256sum -c - || { echo "PATCH_SHA_FAIL" > "$OUTDIR/STATUS.txt"; exit 0; }
+  gunzip -c /tmp/slsi-monitor.patch.gz > /tmp/slsi-monitor.patch
+  if ! git apply --check /tmp/slsi-monitor.patch > /tmp/apply.log 2>&1; then
+    echo "PATCH_CHECK_FAIL" > "$OUTDIR/STATUS.txt"
+    cp /tmp/apply.log "$OUTDIR/apply.log"
+    exit 0
+  fi
+  git apply /tmp/slsi-monitor.patch
+  LVER="-24323734-slsi"
+else
+  echo "[2/6] Clean stock variant (no monitor patch), stock TEE tzar"
+  LVER="-24323734-clean2"
 fi
-git apply /tmp/slsi-monitor.patch
 
 echo "Replacing embedded startup.tzar with stock phone's exact TEE container..."
 cp "$WS_ROOT/startup.tzar" drivers/misc/tzdev/startup.tzar
@@ -64,7 +71,7 @@ cp "$WS_ROOT/stock_base.config" .config
 sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION=""/' .config
 sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' .config
 
-MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ CROSS_COMPILE=$CROSS_COMPILE CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-24323734-slsi KCFLAGS=-Wno-error)
+MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ CROSS_COMPILE=$CROSS_COMPILE CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=$LVER KCFLAGS=-Wno-error)
 
 make "${MAKE_COMMON[@]}" olddefconfig > /tmp/config.log 2>&1 || {
   echo "CONFIG_FAIL" > "$OUTDIR/STATUS.txt"
