@@ -51,6 +51,10 @@ char *stpcpy(char *dest, const char *src)
 }
 CEOF
 
+# Diagnostic: disable software BUG() in hard_reset_hook to keep kmsg clean during forced reset
+sed -i "s/^	BUG();$/	return HRTIMER_NORESTART;/" drivers/samsung/sec_hard_reset_hook.c
+grep -n "HRTIMER_NORESTART" drivers/samsung/sec_hard_reset_hook.c
+
 echo "[3/5] Downloading AOSP Clang r450784d toolchain..."
 curl -fSL --retry 3 "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/android13-release/clang-r450784d.tar.gz" -o /tmp/clang.tar.gz || {
   echo "TOOLCHAIN_DOWNLOAD_FAIL" > "$OUTDIR/STATUS.txt"
