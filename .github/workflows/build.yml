@@ -1,0 +1,48 @@
+name: SLSI Monitor Kernel Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kernel-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bzip2 lib32stdc++6 libc6-dev-i386 bc flex bison libssl-dev libelf-dev kmod cpio xz-utils
+
+      - name: Build kernel
+        run: |
+          chmod +x build_kernel.sh
+          bash build_kernel.sh
+
+      - name: Publish result to build-result branch
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf /tmp/res
+          mkdir -p /tmp/res
+          cp -rf out/* /tmp/res/ || true
+          cd /tmp/res
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git checkout -b build-result
+          git add -A
+          git commit -m "result run $GITHUB_RUN_NUMBER" || true
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-result
