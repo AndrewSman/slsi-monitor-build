@@ -8,18 +8,20 @@ OUTDIR="$WS_ROOT/out"
 mkdir -p "$OUTDIR"
 
 export ANDROID_MAJOR_VERSION=r
-export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 export PLATFORM_VERSION=11.0.0
-export KBUILD_BUILD_USER="sovr-ci"
-export KBUILD_BUILD_HOST="a50-slsi-mon"
+export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+export KBUILD_BUILD_USER="samsung-stock"
+export KBUILD_BUILD_HOST="a50-stock-mon"
 
-echo "[1/5] Cloning SOVR kernel at pinned commit..."
-git clone --filter=blob:none --no-checkout https://github.com/SOVR-Technologies/SOVR-Kernel-A50.git "$KDIR"
+echo "[1/5] Cloning stock A50 kernel 4.14.113 at pinned commit..."
+git clone --depth 1 https://github.com/GoRhanHee/android_samsung_kernel_exynos9610_a50.git "$KDIR"
 cd "$KDIR" || exit 1
-git checkout 614e541417998908de8dc37bd40b9a4c94bb4624 > "$OUTDIR/checkout.log" 2>&1 || {
-  echo "PATCH_FAIL checkout" > "$OUTDIR/STATUS.txt"
+HEAD_SHA=$(git rev-parse HEAD)
+echo "HEAD=$HEAD_SHA"
+if [ "$HEAD_SHA" != "8dcd817dccce06df2fc10abe1ce7b0729e2a13db" ]; then
+  echo "PIN_MISMATCH" > "$OUTDIR/STATUS.txt"
   exit 0
-}
+fi
 
 echo "[2/5] Applying SLSI monitor patch..."
 curl -fSL -A "Mozilla/5.0" --retry 3 "https://files.catbox.moe/rf0zx5.gz" -o /tmp/slsi-monitor.patch.gz || {
@@ -47,33 +49,22 @@ mkdir -p /tmp/clang
 tar -xf /tmp/clang.tar.gz -C /tmp/clang
 export PATH="/tmp/clang/bin:$PATH"
 export LD_LIBRARY_PATH="/tmp/clang/lib:${LD_LIBRARY_PATH:-}"
-ls -la /tmp/clang/bin/clang* /tmp/clang/bin/ld.lld || true
 clang --version || true
 
-echo "[4/5] Preparing config..."
-DEF="tmp_exynos9610-a50_oneui_defconfig"
-CFG="arch/arm64/configs/$DEF"
-cp arch/arm64/configs/exynos9610-a50_core_defconfig "$CFG"
-cat kernel/configs/mint_partial-deknox-11.config >> "$CFG"
-cat kernel/configs/mint_mali-11.config >> "$CFG"
-cat kernel/configs/mint_variant_oneui.config >> "$CFG"
-{
-  echo "# CONFIG_KSU is not set"
-  echo "# CONFIG_KSU_MANUAL_HOOK is not set"
-  echo "# CONFIG_KSU_KPROBES_HOOK is not set"
-  echo "# CONFIG_KSU_SUSFS is not set"
-} >> "$CFG"
-cat kernel/configs/mint_selinux-enforcing.config >> "$CFG"
-cat kernel/configs/mint_non-root.config >> "$CFG"
-echo "CONFIG_MINT_PLATFORM_VERSION=11" >> "$CFG"
+echo "[4/5] Preparing exact stock .config..."
+cp "$WS_ROOT/stock_base.config" .config
+# ensure CONFIG_LOCALVERSION and localversion clean
+sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION=""/' .config
+sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' .config
 
-MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-slsi-mon)
+MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-24323734-slsi)
 
-make "${MAKE_COMMON[@]}" "$DEF" > /tmp/config.log 2>&1 || {
+make "${MAKE_COMMON[@]}" olddefconfig > /tmp/config.log 2>&1 || {
   echo "CONFIG_FAIL" > "$OUTDIR/STATUS.txt"
   tail -n 200 /tmp/config.log > "$OUTDIR/config-fail.txt"
   exit 0
 }
+tail -n 40 /tmp/config.log || true
 
 echo "[5/5] Building kernel Image..."
 make "${MAKE_COMMON[@]}" -j"$(nproc)" Image 2>&1 | tee /tmp/build.log
