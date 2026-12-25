@@ -9,14 +9,14 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: kernel-build
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [stock, patched]
     steps:
       - uses: actions/checkout@v4
 
@@ -28,9 +28,9 @@ jobs:
       - name: Build kernel
         run: |
           chmod +x build_kernel.sh
-          bash build_kernel.sh
+          bash build_kernel.sh ${{ matrix.variant }}
 
-      - name: Publish result to build-result branch
+      - name: Publish result branch
         if: always()
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,7 +42,7 @@ jobs:
           git init -q
           git config user.name "github-actions"
           git config user.email "actions@github.com"
-          git checkout -b build-result
+          git checkout -b build-result-${{ matrix.variant }}
           git add -A
-          git commit -m "result run $GITHUB_RUN_NUMBER" || true
-          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-result
+          git commit -m "result ${{ matrix.variant }} run $GITHUB_RUN_NUMBER" || true
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-result-${{ matrix.variant }}
