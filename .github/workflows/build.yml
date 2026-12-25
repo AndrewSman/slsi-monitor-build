@@ -23,7 +23,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bzip2 lib32stdc++6 libc6-dev-i386 bc flex bison libssl-dev libelf-dev kmod cpio xz-utils
+          sudo apt-get install -y bzip2 lib32stdc++6 libc6-dev-i386 bc flex bison libssl-dev libelf-dev kmod cpio xz-utils gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi binutils-aarch64-linux-gnu binutils-arm-linux-gnueabi
 
       - name: Build kernel
         run: |

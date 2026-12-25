@@ -8,6 +8,7 @@ OUTDIR="$WS_ROOT/out"
 mkdir -p "$OUTDIR"
 
 export ANDROID_MAJOR_VERSION=r
+export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 export PLATFORM_VERSION=11.0.0
 export KBUILD_BUILD_USER="sovr-ci"
 export KBUILD_BUILD_HOST="a50-slsi-mon"
@@ -66,7 +67,7 @@ cat kernel/configs/mint_selinux-enforcing.config >> "$CFG"
 cat kernel/configs/mint_non-root.config >> "$CFG"
 echo "CONFIG_MINT_PLATFORM_VERSION=11" >> "$CFG"
 
-MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- ANDROID_MAJOR_VERSION=r LOCALVERSION=-slsi-mon)
+MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-slsi-mon)
 
 make "${MAKE_COMMON[@]}" "$DEF" > /tmp/config.log 2>&1 || {
   echo "CONFIG_FAIL" > "$OUTDIR/STATUS.txt"
