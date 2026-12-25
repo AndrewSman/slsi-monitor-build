@@ -47,8 +47,17 @@ curl -fSL --retry 3 "https://android.googlesource.com/platform/prebuilts/clang/h
 }
 mkdir -p /tmp/clang
 tar -xf /tmp/clang.tar.gz -C /tmp/clang
-export PATH="/tmp/clang/bin:$PATH"
+curl -fSL --retry 3 "https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/+archive/android11-release.tar.gz" -o /tmp/gcc49.tar.gz || {
+  echo "GCC_DOWNLOAD_FAIL" > "$OUTDIR/STATUS.txt"
+  exit 0
+}
+mkdir -p /tmp/aarch64-gcc
+tar -xf /tmp/gcc49.tar.gz -C /tmp/aarch64-gcc
+export PATH="/tmp/clang/bin:/tmp/aarch64-gcc/bin:$PATH"
 export LD_LIBRARY_PATH="/tmp/clang/lib:${LD_LIBRARY_PATH:-}"
+export CROSS_COMPILE=/tmp/aarch64-gcc/bin/aarch64-linux-android-
+export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+ls -l /tmp/aarch64-gcc/bin/aarch64-linux-android-ld /tmp/aarch64-gcc/bin/aarch64-linux-android-as
 clang --version || true
 
 echo "[4/5] Preparing exact stock .config..."
@@ -57,7 +66,7 @@ cp "$WS_ROOT/stock_base.config" .config
 sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION=""/' .config
 sed -i 's/^CONFIG_LOCALVERSION_AUTO=.*/# CONFIG_LOCALVERSION_AUTO is not set/' .config
 
-MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-24323734-slsi)
+MAKE_COMMON=(ARCH=arm64 CC=clang HOSTCC=clang HOSTCXX=clang++ CROSS_COMPILE=$CROSS_COMPILE CLANG_TRIPLE=aarch64-linux-android- CROSS_COMPILE_ARM32=arm-linux-gnueabi- ANDROID_MAJOR_VERSION=r LOCALVERSION=-24323734-slsi)
 
 make "${MAKE_COMMON[@]}" olddefconfig > /tmp/config.log 2>&1 || {
   echo "CONFIG_FAIL" > "$OUTDIR/STATUS.txt"
